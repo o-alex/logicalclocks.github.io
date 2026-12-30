@@ -117,6 +117,7 @@ resources:
 ```
 
 A mapping for `gpu.nvidia.com` that you set yourself is left alone.
+When another mapping already uses the name `nvidia.com/gpu` for other DeviceClasses, the script stops and leaves the configuration unchanged: add `gpu.nvidia.com` to that mapping's `deviceClassNames` and run it again.
 
 ## Argo CD and Flux { #gpu-dra-gitops }
 
