@@ -36,6 +36,7 @@ To render offline with `helm template`, set `hopsworks.dra.enforcePrerequisiteCh
 
 - Pod specs stay the same.
 - Every pod on a GPU node restarts once, because the switch drains the node.
+  Changing the GPU Operator's driver manager settings afterwards, for example adding `NODE_LABEL_FOR_GPU_POD_EVICTION=nvidia.com/dra-kubelet-plugin` as NVIDIA recommends for DRA, rolls the GPU driver on each node, and its GPU pods restart again.
 - A pod without a controller, such as a bare `kubectl run` pod, blocks the switch: the script lists it and stops before changing anything.
 - Only whole GPUs, requested by count, go through `nvidia.com/gpu`.
   Fractions, MIG profiles and time-slicing are not covered.
