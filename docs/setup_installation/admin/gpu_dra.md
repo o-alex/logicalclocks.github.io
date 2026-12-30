@@ -30,7 +30,7 @@ To render offline with `helm template`, set `hopsworks.dra.enforcePrerequisiteCh
 | --- | --- |
 | Older than 1.36 | Refused by the chart and by `dra-driver.sh`: these requests do not reach DRA devices |
 | 1.36, 1.37 | Run. A node switched from the device plugin needs a reset of the kubelet's device manager state, which `switch-on` does |
-| 1.38 | Not covered yet |
+| 1.38 | Run with no reset, but not supported yet: the Hopsworks chart does not install on Kubernetes 1.38 |
 
 ## What changes for running workloads { #gpu-dra-workloads }
 
