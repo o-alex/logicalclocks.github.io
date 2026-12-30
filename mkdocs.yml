@@ -387,6 +387,7 @@ nav:
               - Kubernetes Scheduling: setup_installation/admin/kubernetes_scheduling.md
               - KEDA Autoscaling: setup_installation/admin/keda.md
               - GPU Scheduling with Run:ai: setup_installation/admin/run_ai.md
+              - GPUs with DRA: setup_installation/admin/gpu_dra.md
               - Python Build Performance: setup_installation/admin/build_performance.md
           - Storage and Streaming:
               - HopsFS CSI Driver: setup_installation/admin/hopsfs_csi.md
