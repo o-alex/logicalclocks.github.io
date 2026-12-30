@@ -40,16 +40,17 @@ To render offline with `helm template`, set `hopsworks.dra.enforcePrerequisiteCh
 - Only whole GPUs, requested by count, go through `nvidia.com/gpu`.
   Fractions, MIG profiles and time-slicing are not covered.
 
-## Install on a cluster without GPU workloads { #gpu-dra-install }
+## Install on a GPU Operator without its device plugin { #gpu-dra-install }
 
-Turn the GPU Operator's device plugin off, then install the driver on the GPU nodes:
+On a GPU Operator installed with `devicePlugin.enabled: false` from the start, install the driver on the GPU nodes:
 
 ```sh
 helm pull --untar <repo>/hopsworks --version <version>
-kubectl patch clusterpolicies.nvidia.com cluster-policy --type=merge -p '{"spec":{"devicePlugin":{"enabled":false}}}'
 bash hopsworks/charts/hopsworks/files/dra-driver.sh --all install
 bash hopsworks/charts/hopsworks/files/dra-driver.sh --all --smoke verify
 ```
+
+A GPU Operator whose device plugin ran on the nodes, even with no GPU workload, leaves `nvidia.com/gpu` in their status: follow [Switch a running cluster to DRA][gpu-dra-switch-on] instead.
 
 `--all` selects every node labelled `nvidia.com/gpu.present=true`; give `--node <name>` once per node to pick them yourself.
 `install` labels the nodes `nvidia.com/dra-kubelet-plugin=true`, installs release `nvidia-dra-driver-gpu` in namespace `nvidia-dra-driver-gpu`, and waits until every node publishes a ResourceSlice.
