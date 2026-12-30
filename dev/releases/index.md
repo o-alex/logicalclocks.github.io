@@ -11,6 +11,11 @@ When you upgrade, read the breaking changes of every release between yours and t
 
 | Helm chart | Released | Python client |
 | ---------- | -------- | ------------- |
+| [5.3.2][hopsworks-5-3-2] | 2026-12-29 | [5.3.2](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.3.2) |
+| [5.3.1][hopsworks-5-3-1] | 2026-12-17 | [5.3.1](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.3.1) |
+| [5.3.0][hopsworks-5-3-0] | 2026-12-15 | [5.3.0](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.3.0) |
+| [5.2.9][hopsworks-5-2-9] | 2026-12-07 | [5.2.5](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.2.5) |
+| [5.2.8][hopsworks-5-2-8] | 2026-12-04 | [5.2.5](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.2.5) |
 | [5.2.7][hopsworks-5-2-7] | 2026-12-02 | [5.2.5](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.2.5) |
 | [5.2.6][hopsworks-5-2-6] | 2026-11-23 | [5.2.4](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.2.4) |
 | [5.2.5][hopsworks-5-2-5] | 2026-11-17 | [5.2.4](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.2.4) |
@@ -23,6 +28,7 @@ When you upgrade, read the breaking changes of every release between yours and t
 | [5.1.2][hopsworks-5-1-2] | 2026-10-16 | [5.1.2](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.1.2) |
 | [5.1.1][hopsworks-5-1-1] | 2026-10-09 | [5.1.1](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.1.1) |
 | [5.1.0][hopsworks-5-1-0] | 2026-09-24 | [5.1.0](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.1.0) |
+| [5.0.16][hopsworks-5-0-16] | 2026-12-14 | [5.0.11](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.11) |
 | [5.0.15][hopsworks-5-0-15] | 2026-11-11 | [5.0.11](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.11) |
 | [5.0.14][hopsworks-5-0-14] | 2026-10-16 | [5.0.10](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.10) |
 | [5.0.13][hopsworks-5-0-13] | 2026-09-28 | [5.0.9](https://github.com/logicalclocks/hopsworks-api/releases/tag/5.0.9) |

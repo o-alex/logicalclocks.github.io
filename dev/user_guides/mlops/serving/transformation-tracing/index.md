@@ -187,6 +187,8 @@ The deployment's Grafana dashboard, opened with `View in Grafana` in the `Metric
 | `hopsworks_prediction_stage_seconds` | `stage`, `name` | Histogram of the time one request spent in a stage, `feature_lookup`, `transformations`, `model_predict` or `feature_log`, of the feature view or model `name` (`<name>:<version>`), with buckets ten a decade from 10 µs to 10 s |
 | `hopsworks_prediction_stage_window_min_seconds`, `hopsworks_prediction_stage_window_max_seconds` | `stage`, `name` | Fastest and slowest request in the stage in the current and the last complete 60 second window |
 
+A request for a batch of feature vectors runs each transformation function once for all of them, unless a Pandas UDF is attached, see [Performance tuning](../../fs/transformation_functions.md#transformation-functions-performance-tuning).
+The batch counts as one call per feature vector, each taking the average time of the batch, so counts and times stay per feature vector.
 The average time is `rate(..._seconds_total[5m]) / rate(..._calls_total[5m])`.
 `outputs` identifies a function, since one function can be attached to several features.
 
@@ -220,6 +222,7 @@ A trace is typically two rows: its root span, and the rest of its spans as JSON;
 The feature group has a time to live, 36 hours by default, counted from the start of each trace, so the deployment page shows the requests traced in that window.
 Expired traces disappear from reads at once and RonDB deletes them in the background.
 To keep a project's traces longer or shorter, change the feature group's time to live with [`enable_ttl`][hsfs.feature_group.FeatureGroup.enable_ttl].
+The feature group list shows `serving_traces` only with **show logs/traces** on, and its name is reserved, see [Agent Data][agent-data].
 
 The rows are in the online feature store's disk tablespace, which feature groups with disk columns share; the start time and the keys stay in memory, as the time to live requires.
 Each deployment's `duration_days` bounds how long it records traces; these cluster settings bound what model and feature view deployments store:
@@ -234,7 +237,7 @@ At the cap, a predictor pod keeps at most `60 * 60 * 36` traces online, about 1.
 Hopsworks checks the tablespace and DataMemory every 5 minutes.
 A paused deployment reads `paused_reason == "DISK_NEARLY_FULL"` or `"MEMORY_NEARLY_FULL"` on `deployment.tracing`, and its page says tracing is paused.
 The pause lifts once both have at least 10 points more than the threshold free.
-Expired and deleted traces free space for later traces in the same table, not in the tablespace, so a disk pause lifts once an administrator adds a data file to the tablespace.
+Expired and deleted traces free space for later traces in the same table, not in the tablespace, so a disk pause lifts only once an administrator [grows the tablespace][rondb-disk-storage-grow], or a dropped or truncated table returns its space to it.
 The settings are Helm values under `hopsworks.variables`; a changed cap reaches running pods the next time their tracing is switched or they restart.
 Deleting a deployment deletes its traces.
 

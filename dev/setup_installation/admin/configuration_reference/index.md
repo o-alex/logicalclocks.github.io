@@ -29,7 +29,7 @@ See [Cluster Configuration][cluster-configuration] for how to view and change th
 | `agent_deployment_otel_input_token_price_per_million` | Double | `0.0` | Settings.java |
 | `agent_deployment_otel_memory_mb` | Integer | `2048` | Settings.java |
 | `agent_deployment_otel_output_token_price_per_million` | Double | `0.0` | Settings.java |
-| `agent_deployment_otel_ttl_seconds` | Integer | `86400` | Settings.java |
+| `agent_deployment_otel_ttl_seconds` | Integer | `604800` | Settings.java |
 | `agent_deployment_push_allowed_hosts` | String | *(empty string)* | Settings.java |
 | `agent_deployment_push_internal_allow` | String | *(empty string)* | Settings.java |
 | `agent_deployment_task_drain_seconds` | Integer | `600` | Settings.java |
@@ -84,6 +84,7 @@ See [Cluster Configuration][cluster-configuration] for how to view and change th
 | `command_search_fs_retry_backoff_max_as_ms` | Long | `300000` | Settings.java |
 | `conda_default_repo` | String | `defaults` | Settings.java |
 | `conda_env_name` | String | `hopsworks_environment` | Settings.java |
+| `confluence_private_hosts` | String | *(empty string)* | Settings.java |
 | `created_by_label_name` | String | `hw-created-by` | KubeSettings.java |
 | `created_by_label_value` | String | `hopsworks` | KubeSettings.java |
 | `cross_project_global_search_enabled` | Boolean | `true` | Settings.java |
@@ -202,6 +203,7 @@ See [Cluster Configuration][cluster-configuration] for how to view and change th
 | `enable_adls_storage_connectors` | Boolean | `false` | Settings.java |
 | `enable_bigquery_storage_connectors` | Boolean | `false` | Settings.java |
 | `enable_bring_your_own_kafka` | Boolean | `false` | Settings.java |
+| `enable_confluence_storage_connectors` | Boolean | `true` | Settings.java |
 | `enable_crm_storage_connectors` | Boolean | `true` | Settings.java |
 | `enable_custom_branding` | Boolean | `false` | Settings.java |
 | `enable_custom_project_roles` | Boolean | `false` | Settings.java |
@@ -325,6 +327,7 @@ See [Cluster Configuration][cluster-configuration] for how to view and change th
 | `ingestion_job_memory` | Integer | `2048` | Settings.java |
 | `int_service_api_key` | String | *(empty string)* | Settings.java |
 | `job_name_validation_regex` | String | `^[a-zA-Z0-9_\\-]+$` | Settings.java |
+| `job_start_time_argument_enabled` | Boolean | `false` | Settings.java |
 | `jupyter_allow_no_limit_shutdown` | Boolean | `true` | Settings.java |
 | `jupyter_dir` | String | `/srv/hops/jupyter` | Settings.java |
 | `jupyter_group` | String | `jupyter` | Settings.java |
@@ -388,6 +391,8 @@ See [Cluster Configuration][cluster-configuration] for how to view and change th
 | `kube_serving_apikey_reaper_interval_minutes` | Integer | `15` | Settings.java |
 | `kube_serving_max_num_instances` | Integer | `-1` | Settings.java |
 | `kube_serving_min_num_instances` | Integer | `-1` | Settings.java |
+| `kube_serving_triton_admin_settings` | String | *(empty string)* | Settings.java |
+| `kube_serving_triton_default_image` | String | *(empty string)* | Settings.java |
 | `kube_serving_triton_versions` | String | *(empty string)* | Settings.java |
 | `kube_serving_vllm_omni_versions` | String | *(empty string)* | Settings.java |
 | `kube_serving_vllm_versions` | String | *(empty string)* | Settings.java |
@@ -457,6 +462,7 @@ See [Cluster Configuration][cluster-configuration] for how to view and change th
 | `max_env_var_value_length` | Integer | `8192` | Settings.java |
 | `max_env_vars_per_user` | Integer | `64` | Settings.java |
 | `max_env_yml_byte_size` | Integer | `20000` | Settings.java |
+| `max_metrics_per_build` | Integer | `6000` | Settings.java |
 | `max_mountable_secret_upload_bytes` | Long | `33554432` | Settings.java |
 | `max_num_proj_per_user` | Integer | `5` | Settings.java |
 | `max_ongoing_opensearch_doc_write` | Integer | `100` | Settings.java |
@@ -500,9 +506,6 @@ See [Cluster Configuration][cluster-configuration] for how to view and change th
 | `openshift` | Boolean | `false` | Settings.java |
 | `payara_admin_password_value` | String | `admin_password` | KubeSettings.java |
 | `pki_ca_configuration` | String | *(empty string)* | CAConf.java |
-| `platform_intelligence_llm_api_key` | String | *(empty string)* | Settings.java |
-| `platform_intelligence_llm_base_url` | String | *(empty string)* | Settings.java |
-| `platform_intelligence_llm_model` | String | `gpt-5.4-mini` | Settings.java |
 | `preinstalled_npm_lib_names` | String | `corepack, npm` | Settings.java |
 | `preinstalled_python_lib_names` | String | `pydoop, pyspark, jupyterlab, hdfscontents, pyjks, pyopenssl` | Settings.java |
 | `project_namespace_labels` | String | *(empty string)* | Settings.java |
@@ -601,6 +604,7 @@ See [Cluster Configuration][cluster-configuration] for how to view and change th
 | `semantic_layer_enabled` | Boolean | `false` | Settings.java |
 | `semantic_layer_gateway_cluster_url` | String | `https://semantic-gateway.hopsworks.svc.cluster.local:18443` | Settings.java |
 | `semantic_layer_gateway_internal_url` | String | *(empty string)* | Settings.java |
+| `semantic_layer_history_grace_seconds` | Integer | `1200` | Settings.java |
 | `semantic_layer_staleness_check_seconds` | Integer | `30` | Settings.java |
 | `semantic_query_cleaner_batch_size` | Integer | `1000` | Settings.java |
 | `semantic_query_strip_details_after_days` | Integer | `7` | Settings.java |

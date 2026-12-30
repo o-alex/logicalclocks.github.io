@@ -102,6 +102,8 @@ hops agent delete support_agent --yes
 
 Run `hops agent list` first to confirm that authentication and serving are reachable.
 
+Deleting an agent deletes its traces, memory, feedback and evaluation results with it, see [what deleting an agent deletes][what-deleting-an-agent-deletes].
+
 ### Framework and chat contract
 
 Every agent deployment records two settings, the **Agent framework** and the **Chat contract** of the deployment form.
@@ -196,6 +198,19 @@ Run `hops job list` in the agent container to check authenticated access without
     - <code class="doc-symbol doc-symbol-docs"></code> [Claude Agent SDK for Python](https://github.com/anthropics/claude-agent-sdk-python)
 
     <a class="hops-api-cta" href="../../../python-api/hopsworks/">Browse the full Python API :material-arrow-right:</a>
+
+### Answer from governed metrics
+
+An agent answers questions about business numbers from the project's [semantic layer][semantic-layer-guides] with `semantic_tools`, instead of writing SQL over tables it has to guess the meaning of:
+
+```python
+from hopsworks_agents.protocol import semantic_tools
+
+agent = create_react_agent(llm, [*my_tools, *semantic_tools("langgraph", "shop")])
+```
+
+The tools find the metrics and fields of a semantic project and query them with MetricFlow SQL, which holds no join or aggregation of the model's own.
+Queries run as the member who last started or updated the deployment, for every person who talks to the agent, see [In an agent deployment][semantic-agent-tools-deployment].
 
 ### Deploy from a Git repository
 
@@ -699,11 +714,15 @@ The first traced deployment in a project creates four feature groups in its feat
 - `otel_events`, span events;
 - `otel_event_attributes`, event attributes as key-value pairs.
 
+Hopsworks keeps these apart from the project's own feature groups, and deletes an agent's traces when the agent is deleted, see [Agent Data][agent-data].
+
 `otel_tracing_storage` chooses where traces are written:
 
-- `online`, the default, writes them to the online store, where the UI reads them;
-- `offline` writes them only offline, so the UI shows no trace summaries, but they can be read from the offline feature groups with the Python API;
-- `both` writes them to both, so they show in the UI and are kept cost-effectively for long-term retention, which is the recommended choice for a production agent.
+- `both`, the default, writes them to the online store, where the UI reads them, and to the offline store, where they are kept;
+- `online` writes them to the online store only, so nothing is kept of a trace once it has expired there.
+
+`offline` is no longer a choice of its own and means `both`.
+An agent that already exists keeps the storage it has when it is saved or redeployed without naming one, so an agent created before 5.3 stays on `online` until it is set to `both`.
 
 Set the model's prices so each trace carries its cost:
 
@@ -721,6 +740,40 @@ agent = agents.deploy_agent(
 ```
 
 Without prices every turn reports a cost of zero.
+
+### How long traces are kept
+
+A trace stays in the online store for seven days from when it was written, and is then deleted there.
+The agent's page, feedback, evaluation and monitoring read the online store, so after seven days:
+
+- the trace is no longer listed on the agent's page, and a link to it from an older evaluation run or feedback entry opens nothing;
+- feedback can no longer be given on it, and feedback given earlier is still listed, without the question that was asked;
+- feedback on it can no longer be promoted to a task, since the question is read from the trace;
+- a monitor run asked for a window that reaches back more than seven days grades what is left of it, and fails, saying the traces have expired, when nothing is left;
+- a scheduled monitor that did not run for more than seven days continues from the oldest trace still kept.
+
+The windows the dashboards plot and the results of evaluation runs do not expire.
+
+With `both`, the trace is still in the offline feature groups and can be read with the Python API:
+
+```python
+import hopsworks
+
+
+project = hopsworks.login()
+fs = project.get_feature_store()
+
+spans = fs.get_feature_group("otel_spans", version=1)
+older = spans.filter(spans.deployment_id == agent.id).read()
+```
+
+An administrator changes the seven days with the `agent_deployment_otel_ttl_seconds` setting of the Hopsworks Helm chart.
+The setting is applied when a project's trace feature groups are created, so it does not change the ones a project already has.
+It is at least 60 seconds; a smaller value is ignored and seven days are used.
+
+The offline copy is not expired, and forgetting a trace for a deletion request does not remove it: it is deleted when the agent deployment itself is deleted.
+
+Trace feature groups created before 5.3 are dropped and created again after the upgrade, with the traces they hold, see [Agent trace feature groups][upgrade-53-agent-trace-ttl].
 
 ### Finding a trace
 

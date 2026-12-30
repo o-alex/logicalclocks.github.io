@@ -24,9 +24,9 @@ It runs on top of [Envoy Gateway][envoy-gateway], and the Hopsworks backend adds
 
 The model list can trail the routes by up to about a minute after a deployment starts or stops, since the LLM Gateway reads it from a mounted Secret that the kubelet refreshes on its own schedule.
 
-## How to enable it { #llm-gateway-enable }
+## Install and upgrade { #llm-gateway-enable }
 
-One value on top of the Envoy Gateway ones turns the feature on:
+The LLM Gateway is on by default, with Envoy Gateway:
 
 ```yaml
 global:
@@ -38,10 +38,11 @@ global:
 ```
 
 `aiGateway.enabled` installs the CRDs, the controller and the AI Gateway, and publishes the LLM Gateway.
-Rendering fails when it is on without `envoyGateway.enabled`.
+Rendering fails when it is on without `envoyGateway.enabled` or `envoyGateway.kserveStandardMode`, so set it to `false` with either of them.
+A release without KServe (`hopsworks.variables.kube_kserve_installed: false`), a satellite included, installs neither gateway, with no values change.
 All values are listed in [Envoy Gateway values][helm-values-hw-envoy-gateway] and under `kserve.envoyGateway.aiGateway` in [KServe values][helm-values-kserve].
 
-Before enabling:
+Before an install, or an upgrade from 5.2:
 
 1. Stop the started deployments with a [reserved name][llm-gateway-reserved-names], or recreate them under another name.
    A started deployment has an InferenceService and a stopped one has none, and only started ones count: `kubectl get isvc -A --field-selector metadata.name=v1`.
@@ -56,7 +57,7 @@ Before enabling:
 4. If your values restate `prometheus.prometheus.serverFiles."prometheus.yml".scrape_configs`, keep the two `gen_ai_*` `metric_relabel_configs` rules of the `kubernetes-service-endpoints` job as the chart has them.
    With [external providers][llm-gateway-external-providers] on, the chart fails to render without them, because they keep each project's metrics in its own namespace.
 
-Then enable with one `helm upgrade`.
+Then run the install or the `helm upgrade`.
 Two hook Jobs run before the templates, a few seconds each: `envoy-ai-gateway-crd-install`, which applies the six CRDs, and the existing `kserve-ingress-gateway-apply`, which now also applies the AI Gateway.
 The controller and the AI Gateway come up, the Envoy Gateway controller restarts once for its new configuration, and the Istio Lua filter and the forward rule change without a pod restart.
 The backend's next pass then creates the routes of the started Standard-mode vLLM deployments that the LLM Gateway serves.
@@ -184,6 +185,117 @@ External providers are on by default.
 To turn them off, set `global._hopsworks.envoyGateway.aiGateway.externalProviders: false` in the Helm values, as the chart's `values.airgap.yaml` does.
 This removes their routes but keeps the registered providers, their project access and their keys.
 
+## Default models { #llm-gateway-default-model }
+
+Jobs, notebooks, apps and deployments call the model `default` unless someone picks a model for them, as described in [LLMs in workloads][llm-workloads].
+[Platform Intelligence][llm-gateway-platform-intelligence] uses it too.
+You decide which model `default` is, for one project or for the whole cluster.
+Hopsworks looks for the project's own default first, then the cluster default:
+
+--8<-- "setup_installation/admin/llm_gateway/default-model.html"
+
+### Set a project's default model { #llm-gateway-project-default }
+
+A Data Owner sets it in the project settings, under *LLM Gateway*.
+As a cluster administrator, you can set it for any project:
+
+1. In the cluster settings, open *Projects* and edit the project.
+2. On the *LLM gateway* tab, pick a model under *Default model*.
+3. Click **Save**.
+
+You can pick any model the project can chat with:
+
+- One of its own vLLM deployments.
+- A deployment another project shares with it.
+- A model of an external provider the project has access to.
+
+Project members see the default on the project's LLM Gateway page.
+Calls to `default` count in that model's rate limits and usage, as if they named the model.
+
+!!! note "A deployment from another project"
+
+    When the default is a deployment another project shares, the calls go through the owning project's LLM Gateway.
+    The owning project's [sharing rules][llm-gateway-sharing] still decide who may call it, and both projects see the tokens in their usage.
+
+??? note "REST API"
+
+    The default is set together with the project's external provider grants, with `PUT /admin/projects/{projectId}/llm/grants`.
+    The request replaces all of the project's grants, so to change only the default, read the grants with `GET` on the same path and send them back as they are:
+
+    ```json
+    {
+      "grants": [{"providerId": 3, "allModels": true}],
+      "defaultModel": {"source": "EXTERNAL", "id": "openai/gpt-5"}
+    }
+    ```
+
+    | Model | `defaultModel` |
+    | --- | --- |
+    | A deployment of the project | `{"source": "PROJECT", "id": "<deployment>"}` |
+    | A deployment shared with it | `{"source": "SHARED", "id": "<owning project>/<deployment>"}` |
+    | An external model | `{"source": "EXTERNAL", "id": "<provider>/<model>"}` |
+    | No default | `{"source": "NONE"}` |
+
+    `GET /admin/projects/{projectId}/llm/models` lists the models you can pick.
+
+### When the default can't be used { #llm-gateway-default-unavailable }
+
+| What happens | What `default` does |
+| --- | --- |
+| The deployment is stopped | Answers `404` "The default LLM of this project is unavailable" until it runs again |
+| The model goes away: the deployment or the provider is deleted, the model is removed, or the project loses access or the share | The default is cleared, and the project falls back to the cluster default |
+| No project default and no cluster default | Answers `404` "No LLM is configured for this project" |
+
+Before you stop or delete a deployment, the dialog tells you how many projects use it as their default.
+
+### Set the cluster default model { #llm-gateway-cluster-default }
+
+The cluster default is the default of every project that has none of its own, including projects created later.
+
+1. In the cluster settings, open *LLM Providers* under *Platform*.
+2. Pick a model under *Default model*.
+3. Confirm. The dialog tells you how many projects follow it.
+
+Only models that every project can already use are offered: a chat model of a provider given to all projects, or a vLLM deployment shared with all projects.
+That way, the cluster default never gives a project access to something new.
+The projects switch to a new cluster default within a couple of minutes.
+Upgrading Hopsworks doesn't set one.
+
+Hopsworks clears the cluster default when the model goes away for some projects: its provider is deleted or no longer given to all projects, the model is removed, or the deployment is deleted or no longer shared with all projects.
+
+!!! warning "Some changes keep a cluster default that no longer answers"
+
+    Turning off the deployment's LLM Gateway switch, the model's chat capability, the provider's OpenAI base URL, or deployment sharing for the cluster, keeps the cluster default set.
+    `default` then answers `404` in every project that follows it, until you pick another model.
+
+??? note "REST API"
+
+    `GET` and `PUT /admin/llm/default` read and set the cluster default, in a `defaultModel` field.
+    Its `source` is `SHARED`, `EXTERNAL` or `NONE`, as in the table above.
+    A deployment is always `SHARED`, `{"source": "SHARED", "id": "<owning project>/<deployment>"}`, because it has to be shared with all projects.
+    `GET /admin/llm/default/models` lists the models you can pick.
+    When the default changes, the `PUT` returns at once with `pending: true`, while the projects switch over in the background.
+
+## Platform Intelligence { #llm-gateway-platform-intelligence }
+
+Platform Intelligence is the set of assistants built into Hopsworks, such as metadata suggestions, ingestion schedule and source suggestions, and generating vLLM configurations and deployments.
+While the LLM Gateway is on, they run on the project's default model, through the project's LLM Gateway, so their calls count in the project's rate limits and usage like any other.
+
+A user can use them in a project when the project has a default model that answers, and the LLM Gateway lets the user in, which depends on their platform role and their role in the project.
+Otherwise the features are turned off and say why.
+
+While the LLM Gateway is off, Platform Intelligence is off too.
+Hopsworks keeps no provider key for it: the LLM Gateway uses the key registered with the provider.
+
+??? note "Error codes"
+
+    | Code | HTTP status | When |
+    | --- | --- | --- |
+    | `520012` | 400 | The LLM Gateway is off |
+    | `520018` | 400 | The project has no default model, or it doesn't answer |
+    | `520019` | 503 | Hopsworks cannot tell whether the LLM Gateway is on |
+    | `520020` | 403 | The LLM Gateway doesn't let the user in |
+
 ## Reserved deployment names { #llm-gateway-reserved-names }
 
 `v1` is a reserved deployment name, whether or not the LLM Gateway is on, because the LLM Gateway takes `/v1/<project>/v1/` and `v1.<namespace>.<domain>` in every project.
@@ -199,6 +311,11 @@ While one is started:
 
 Stop the deployment, or recreate it under another name, to get the LLM Gateway in that project.
 Starting it again later has the same effect again.
+
+`default` is reserved too, in any letter case, because on the LLM Gateway `default` always means the project's [default model][llm-gateway-default-model].
+A new deployment can't be named `default`.
+An existing one keeps working on its own path, but the LLM Gateway doesn't serve it, and the rest of the project is not affected.
+Recreate it under another name to call it through the LLM Gateway.
 
 ## Identity headers { #llm-gateway-identity }
 
@@ -231,6 +348,7 @@ Each limit has a scope:
 
 It also has a kind, `TOKENS` (the input and output tokens of a request together) or `REQUESTS`, and a unit, `MINUTE`, `HOUR` or `DAY`.
 A rule is shared by every route of a project, so a project with several routes still has one bucket per rule.
+Calls to `default` share the `DEPLOYMENT` bucket of the default model.
 
 ### Cluster defaults
 
@@ -278,21 +396,20 @@ For the same reason, a request is refused only once the bucket is already empty,
 
 With tracing on, the LLM Gateway records an OpenTelemetry span for every request, and administrators and project members browse them on the trace pages.
 
-!!! warning "Off by default, and keep it off on RonDB 26.02"
+!!! warning "External RonDB 26.02.14 or later"
 
-    On RonDB 26.02 the queries behind the trace pages can stop a RonDB data node, as described under [Limitations][llm-gateway-limitations].
-    That is why tracing is off by default.
+    With an external RonDB, use 26.02.14 or later: on earlier 26.02 releases the queries behind the trace pages can stop a RonDB data node, as described under [Limitations][llm-gateway-limitations].
 
-Tracing has its own switch next to `aiGateway.enabled`:
+Tracing is on by default and has its own switch next to `aiGateway.enabled`.
+To turn it off:
 
 ```yaml
 global:
   _hopsworks:
     envoyGateway:
       aiGateway:
-        enabled: true
         tracing:
-          enabled: true
+          enabled: false
 ```
 
 While it is off:
@@ -319,11 +436,12 @@ Both trace pages mark such a span as truncated, and also a span whose column doe
 `kserve.envoyGateway.aiGateway.tracing.captureContent`, `false` by default, decides whether prompts and responses are stored.
 While it is false:
 
-- The sidecar gets `OPENINFERENCE_HIDE_INPUTS`, `OPENINFERENCE_HIDE_OUTPUTS` and `OPENINFERENCE_HIDE_EMBEDDINGS_TEXT` set to `true`, so message contents, output text and embedding inputs are left out of the spans.
+- The sidecar gets `OPENINFERENCE_HIDE_INPUTS`, `OPENINFERENCE_HIDE_OUTPUTS`, `OPENINFERENCE_HIDE_EMBEDDINGS_TEXT` and `OPENINFERENCE_HIDE_LLM_INVOCATION_PARAMETERS` set to `true`, so message contents, output text, embedding inputs and the request parameters, which hold the prompt of an image generation request and the input text of a speech request, are left out of the spans.
 - The `messages` column keeps the role of each message, with its content replaced by `__REDACTED__`.
 - The collector keeps only `Error code: <status>` of a span's status and of its exception event.
 
 Model name, token counts, status, timing, user and session stay, because they are what usage and debugging need.
+The tool definitions a chat or Responses request carries (each tool's name, description and parameter schema) also stay: Agent Router writes them to the span whatever the settings above say.
 
 !!! tip "Turn content capture on only with the users' agreement"
 
@@ -361,9 +479,8 @@ Drop the table by hand when it is no longer wanted.
     - fails when `featurestore_online_tablespace` names a tablespace that does not exist, or contains characters other than letters, digits and underscores;
     - never drops or moves an existing table: changing the tablespace, or adding one after the table was created in memory, leaves the table where it is, with a warning in the Job's log, until it is dropped by hand.
 
-    The chart creates `ts_1` at install with the size of the disk-column volume, `rondb.rondb.resources.requests.storage.diskColumnGiB` (2 GiB by default), or `InitialTablespaceSizeGiB` when that is set.
+    The chart creates `ts_1` at install, 16 GiB by default and 2 GiB before 5.3.1, and grows it with more data files, as [RonDB disk storage][rondb-disk-storage] describes.
     Size it for the spans one TTL keeps, next to what feature groups and deployment traces store there.
-    On an installed cluster, a larger volume does not grow the tablespace: add a data file with `ALTER TABLESPACE ... ADD DATAFILE`.
 
     When the tablespace has no free extent left, inserts that need new space fail, and the collector logs the failure and drops those spans, which adding space later does not bring back.
     Spans the TTL purge has deleted free space for later spans in the same table, not in the tablespace.
@@ -407,13 +524,14 @@ The access logs carry the same user, model and token counts per request, for aud
 - Any member of the project can reach every one of its deployments through the LLM Gateway, unless a Data Owner turns it off for the project or for a deployment, as described under [Access to the LLM Gateway][llm-gateway-access].
 - Sharing is per deployment and has no finer grain: a deployment shared with a project is open to every member of it with an allowed role, and one shared with all projects to every user with an allowed role.
 - MCP and `InferencePool` backends are not part of it.
-- On RonDB 26.02 (26.02.11 and 26.02.13 tested), the queries behind the trace pages can stop a RonDB data node with error 2341, `DBQACC (Line: 2154) Check m_curr_acc->oprec_pool.getValidPtr(loopPtr) failed`.
+- Some changes keep a cluster default model that no longer answers, see [Set the cluster default model][llm-gateway-cluster-default].
+- On RonDB 26.02 releases before 26.02.14 (26.02.11 and 26.02.13 tested), the queries behind the trace pages can stop a RonDB data node with error 2341, `DBQACC (Line: 2154) Check m_curr_acc->oprec_pool.getValidPtr(loopPtr) failed`.
   It happens when one statement reads the `messages` column and looks up parent spans by primary key, which the project trace list, the session view and the message search do, with the table in memory or on disk alike.
-  That is why [tracing][llm-gateway-tracing] is off by default.
+  The chart's own RonDB is a later release; with an external RonDB, use 26.02.14 or later or turn [tracing][llm-gateway-tracing] off.
 - The rows of one span can be large when `captureContent` is on, since `messages`, `attributes` and `events` hold up to `OTEL_MAX_TEXT_BYTES` each.
   A shorter `ttlSeconds` keeps fewer spans for the same traffic, once the TTL purge has deleted the expired ones, but does not give back space the table already holds in the tablespace.
 - Enabling the feature, or changing `tracing.enabled`, `captureContent` or the tracing endpoint, changes the GatewayConfig environment, which rolls the AI Gateway's Envoy pods once, for the reason given under [What gets installed][llm-gateway-components].
-- On OpenShift, `values.openshift.yaml` leaves both `envoyGateway.enabled` and `aiGateway.enabled` off.
+- On OpenShift, `values.openshift.yaml` turns both `envoyGateway.enabled` and `aiGateway.enabled` off.
 - The controller logs `Failed to add finalizer to object` once per ReferenceGrant it sees, the per-project grants of the Hopsworks Gateway included.
   The chart's Role refuses that write on purpose: a finalizer of the controller on those grants would block their deletion once the controller is gone, and the AI routes and backends never cross a namespace, so the controller needs nothing from the grants.
 

@@ -114,6 +114,14 @@ Cloud agnostic storage systems:
 
     [:octicons-arrow-right-24: Configure](creation/crm_sales_analytics.md)
 
+- :simple-googlesheets:{ .lg .middle style="color:#34A853" } **Google Sheets**
+
+    ---
+
+    Copy the tabs of a Google spreadsheet into feature groups with a service account.
+
+    [:octicons-arrow-right-24: Configure][data-source-google-sheets]
+
 - :simple-gmail:{ .lg .middle style="color:#EA4335" } **Gmail**
 
     ---
@@ -137,6 +145,14 @@ Cloud agnostic storage systems:
     Copy a folder of a SharePoint document library into a project dataset with a sync job.
 
     [:octicons-arrow-right-24: Configure](creation/sharepoint.md)
+
+- :simple-confluence:{ .lg .middle style="color:#1868DB" } **Confluence**
+
+    ---
+
+    Copy the pages, blog posts and attachments of Confluence spaces into a Delta feature group with a scheduled sync job.
+
+    [:octicons-arrow-right-24: Configure][data-source-confluence]
 
 - :material-folder-network-outline:{ .lg .middle style="color:var(--hops-accent-text)" } **HopsFS**
 
