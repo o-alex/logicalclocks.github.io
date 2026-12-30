@@ -10,6 +10,7 @@ Pods that request `nvidia.com/gpu` keep running: from Kubernetes 1.36 the `DRAEx
 
 Hopsworks workloads keep requesting `nvidia.com/gpu`, so jobs, notebooks, Ray clusters and model deployments need no change.
 DRA is optional and off unless you install the driver.
+Until the Hopsworks UI reads GPU inventory from DRA, keep a cluster whose users rely on the Hopsworks GPU counts on the device plugin (see [Limits][gpu-dra-limits]).
 
 ## Requirements { #gpu-dra-requirements }
 
@@ -82,6 +83,9 @@ Running `switch-on` again on a switched cluster changes nothing.
 
 Without `--disable-device-plugin` the script stops and prints the command that turns the device plugin off, for whoever owns the GPU Operator.
 
+The flags patch the GPU Operator's ClusterPolicy directly, so the next `helm upgrade` of the GPU Operator turns the device plugin back on unless its values say otherwise.
+Set `devicePlugin.enabled: false` in the GPU Operator's values while DRA is on, and remove it when you switch back.
+
 ## Switch back to the device plugin { #gpu-dra-switch-off }
 
 Stop every pod that uses a ResourceClaim on the GPU nodes first: the script refuses while one runs, and lists them.
@@ -92,7 +96,8 @@ bash hopsworks/charts/hopsworks/files/dra-driver.sh --all --enable-device-plugin
 ```
 
 The switch is cluster-wide, so `switch-off` takes `--all`, every node labelled for DRA.
-It cordons the nodes, removes the DRA driver from them, turns the device plugin on, and per node drains it, removes the DRA driver's files from the node, checks that `nvidia.com/gpu` is allocatable, and uncordons it.
+It cordons and drains the nodes while the DRA driver still runs, removes the DRA driver from them, turns the device plugin on, and per node removes the DRA driver's files from the node, checks that `nvidia.com/gpu` is allocatable, and uncordons it.
+An interrupted run leaves the nodes cordoned; run it again to finish.
 It then uninstalls release `nvidia-dra-driver-gpu`, its namespace and its CRDs.
 
 ## Kueue { #gpu-dra-kueue }
@@ -117,6 +122,11 @@ A mapping for `gpu.nvidia.com` that you set yourself is left alone.
 With `--argocd <hopsworks chart directory>`, the script manages release `nvidia-dra-driver-gpu` as an Argo CD Application of its own (`--argocd-project`, default `default`).
 With `--gitops`, Flux owns it: the script writes the HelmRelease to `--out-dir` for you to commit, then waits up to `--timeout` for Flux to run it.
 Both options are passed on to `upgrade-kueue.sh`.
+
+## Kyverno and Pod Security { #gpu-dra-admission }
+
+The DRA kubelet plugin and the script's node pod run privileged in namespace `nvidia-dra-driver-gpu`.
+Exempt that namespace from Kyverno policies and Pod Security admission that refuse privileged pods, as for the GPU Operator's namespace.
 
 ## Air-gapped clusters { #gpu-dra-airgap }
 
