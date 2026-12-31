@@ -64,15 +64,16 @@ bash hopsworks/charts/hopsworks/files/dra-driver.sh --all install
 bash hopsworks/charts/hopsworks/files/dra-driver.sh --all --disable-device-plugin --smoke switch-on
 ```
 
-`install` brings the DRA driver up next to the running device plugin.
+With the device plugin running, `install` installs the release but labels no node, so the DRA driver does not run on the GPU nodes yet.
+Both would offer the same GPUs, and a pod claiming a GPU could be given one a running pod already uses.
 `switch-on` then checks every node before it changes any:
 
 - the kubelet is 1.36 or later, and the distribution is kubeadm, K3s or RKE2
-- the DRA driver runs on the node and the node publishes a ResourceSlice
+- on a node already labelled `nvidia.com/dra-kubelet-plugin=true`, the DRA driver runs and the node publishes a ResourceSlice
 - no pod without a controller runs on the node
 - the device plugin is off, or `--disable-device-plugin` is given and the GPU Operator is release `gpu-operator/gpu-operator` (`--gpu-operator-release` to change it); a GPU Operator installed by NVIDIA Run:ai or by another release is refused
 
-It then cordons every node that ran the device plugin, turns the device plugin off, and per node:
+It then cordons every node that ran the device plugin, labels the nodes and waits until each publishes a ResourceSlice, turns the device plugin off, and per node:
 
 1. Drains the node, without `--force`.
    A PodDisruptionBudget that blocks the drain stops the script after `--drain-timeout` (default `10m`), with the node cordoned and otherwise unchanged, and the script names the budget.
